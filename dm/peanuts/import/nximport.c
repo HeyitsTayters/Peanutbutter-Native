@@ -43,6 +43,21 @@ static void ncz_bytes(const NxTitle *t, const char *id, unsigned long long *unpa
     nx_ncz_close(z);
 }
 
+// The build ID of a base's exefs/main into out (NxImportInfo main_build). out stays "" when it cannot be read: the probe goes on without it
+static void main_build_id(const NxTitle *t, char out[65]) {
+    if (!t->program[0]) return;
+    char nm[48]; snprintf(nm, sizeof nm, "%s.nca", t->program);
+    const NxEntry *e = nx_container_find(t->c, nm); NxNca n; int s; NxNode *root;   // an .ncz is not unpacked for a probe
+    if (!e || nx_nca_open(&n, t->c, e)) return;
+    if (n.key_ok && (s = nx_nca_find_section(&n, NX_FS_PFS0)) >= 0 && (root = nx_pfs0_tree(&n, s))) {
+        NxNode *f = nx_node_find(root, "main"); uint8_t h[0x60];
+        if (f && !f->is_dir && f->size >= sizeof h && !nx_node_read(f, 0, h, sizeof h) && !memcmp(h, "NSO0", 4))
+            for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", h[0x40 + i]);
+        nx_node_free(root);
+    }
+    nx_nca_close(&n);
+}
+
 static void fill_info(NxImportInfo *o, const NxTitle *t) {
     memset(o, 0, sizeof *o);
     o->size = t->program_size + t->data_size;
@@ -51,6 +66,7 @@ static void fill_info(NxImportInfo *o, const NxTitle *t) {
     snprintf(o->app_id, sizeof o->app_id, "%016llx", (unsigned long long)t->app_id);
     o->kind = t->kind; o->version = t->version;
     snprintf(o->name, sizeof o->name, "%s", t->name); snprintf(o->publisher, sizeof o->publisher, "%s", t->publisher);
+    if (t->kind == 0) main_build_id(t, o->main_build);
 }
 
 int nximport_probe(const char *path, NxImportInfo *out, int max, int *count) {

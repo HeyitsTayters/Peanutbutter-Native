@@ -71,6 +71,9 @@ final class LibraryScanner {
         /** From the probe (issue #149): the title's content as the .nup will hold it (the CNMT's sizes; -1 unknown: an older cache entry, no keys, a .nup or
          *  a dump), and of a compressed file what unpacking (solid) and checking (block) it takes */
         long size = -1, unpack, check;
+        /** A base's version by its code, when that is not the version the file says (a merged update, LibraryWalk.codeVersion); -1: the file's own */
+        long build = -1;
+        long codeVersion() { return build >= 0 ? build : version; }
         boolean isNup() { return file.getName().toLowerCase(Locale.ROOT).endsWith(".nup"); }
         boolean isDump() { return file.isDirectory(); }
         /** An NSP, XCI, NSZ or XCZ: the importer makes the .nup from it */
@@ -109,8 +112,10 @@ final class LibraryScanner {
         Title(String titleId) { this.titleId = titleId; }
         /** The newest update's version, else the base's */
         long version() { long v = base != null ? base.version : 0; for (Source u : updates) v = Math.max(v, u.version); return v; }
+        /** The same by the base's code (Source.codeVersion): what the version state and the words go by */
+        long codeVersion() { long v = base != null ? base.codeVersion() : 0; for (Source u : updates) v = Math.max(v, u.version); return v; }
         /** The version in words: the Switch form when it is one (upper 16 bits = release), else the number */
-        String versionText() { long v = version(); return v == 0 ? "" : (v & 0xFFFF) == 0 ? "v" + (v >> 16) : "v" + v; }
+        String versionText() { long v = codeVersion(); return v == 0 ? "" : (v & 0xFFFF) == 0 ? "v" + (v >> 16) : "v" + v; }
         File workDir() { return home == null ? null : new File(home, titleId + "-work"); }
         /** Where the title's companions live: <work>/peanuts (beside android-pack) */
         File companionRoot() { return packDir != null ? new File(packDir.getParentFile(), "peanuts") : workDir() == null ? null : new File(workDir(), "peanuts"); }
@@ -261,7 +266,7 @@ final class LibraryScanner {
         t.supportedBuilds = vi.builds;
         t.recommendedVersion = vi.recommended;
         if (vi.builds.isEmpty()) return VersionState.UNKNOWN;   // no profile builds data (the reflective read failed, or game.tsv names none): never blocks Build
-        long v = t.version();
+        long v = t.codeVersion();
         if (!vi.builds.containsKey(v)) return VersionState.UNSUPPORTED;
         return v == vi.recommended ? VersionState.RECOMMENDED : VersionState.SUPPORTED_OTHER;
     }
@@ -325,6 +330,30 @@ final class LibraryScanner {
         return Collections.singletonList(new Source(d, BASE, id, id, v, "", ""));
     }
 
+    /** Source.build from a base's main build ID ("" or null when it was not read) */
+    private static void identify(Source s, String mainId) {
+        if (mainId == null || mainId.isEmpty()) return;
+        long v = LibraryWalk.codeVersion(s.version, mainId, profileBuilds(s.appId));
+        if (v != s.version) s.build = v;
+    }
+
+    /** The build ID of the main in a .nup's base package, through upstream's BuildCheck (reflection); null when it cannot be read */
+    private static String nupMainBuildId(File f) {
+        try {
+            Class<?> check = Class.forName(NXP + "BuildCheck");
+            Method mod = check.getDeclaredMethod("mod", File.class, String.class, String.class); mod.setAccessible(true);
+            Object m = mod.invoke(null, f, "0", "main");
+            Method exists = m.getClass().getDeclaredMethod("exists"); exists.setAccessible(true);
+            if (!Boolean.TRUE.equals(exists.invoke(m))) return null;
+            Method head = m.getClass().getDeclaredMethod("head", int.class); head.setAccessible(true);
+            Method id = check.getDeclaredMethod("nsoBuildId", byte[].class, String.class); id.setAccessible(true);
+            return (String) id.invoke(null, head.invoke(m, 0x60), "main");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w("peanuts", "main of " + f.getName() + ": " + e);
+            return null;
+        }
+    }
+
     /** The profile's builds (game.tsv build rows: version to module to build ID) through upstream's Profile (reflection, as versionInfo); null when it has none */
     private static Map<Long, Map<String, String>> profileBuilds(String titleId) {
         try {
@@ -363,9 +392,10 @@ final class LibraryScanner {
             } else if (out.isEmpty() && app != null) {
                 out.add(new Source(f, BASE, app, app, 0, "", ""));
             }
+            for (Source s : out) if (s.kind == BASE && s.version == 0 && hasBase) identify(s, nupMainBuildId(f));
             return out;
         }
-        String key = f.getPath() + "|" + f.length() + "|" + f.lastModified();
+        String key = f.getPath() + "|" + f.length() + "|" + f.lastModified() + "|main_build";   // an older probe's entry has none: probed again
         JSONArray a = cache.get(key);
         if (a == null && importer.available() && ImporterPort.ensureKeys(ctx)) {
             String json = importer.probe(f.getPath());
@@ -384,6 +414,7 @@ final class LibraryScanner {
                 if (!app.matches("[0-9A-F]{16}")) app = baseOf(id, kind);
                 Source s = new Source(f, kind, id, app, o.optLong("version", 0), o.optString("name"), o.optString("publisher"));
                 s.size = o.optLong("size", -1); s.unpack = o.optLong("unpack", 0); s.check = o.optLong("check", 0);
+                if (kind == BASE && s.version == 0) identify(s, o.optString("main_build"));
                 out.add(s);
             }
         }

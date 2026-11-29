@@ -350,7 +350,7 @@ public final class GameSheet {
      */
     private LibraryScanner.VersionState chosenVersionState() {
         if (title.supportedBuilds.isEmpty()) return LibraryScanner.VersionState.UNKNOWN;
-        long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.version : 0);
+        long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.codeVersion() : 0);
         if (!title.supportedBuilds.containsKey(have)) return LibraryScanner.VersionState.UNSUPPORTED;
         return have == title.recommendedVersion ? LibraryScanner.VersionState.RECOMMENDED : LibraryScanner.VersionState.SUPPORTED_OTHER;
     }
@@ -362,7 +362,7 @@ public final class GameSheet {
     private void renderVersionRow() {
         LibraryScanner.VersionState vs = chosenVersionState();
         if (vs == LibraryScanner.VersionState.UNKNOWN || vs == LibraryScanner.VersionState.NOT_IN_APP) return;
-        long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.version : 0);
+        long have = chosenUpdate != null ? chosenUpdate.version : (title.base != null ? title.base.codeVersion() : 0);
         String haveText = versionText(have) + (title.supportedBuilds.get(have) != null ? " (" + title.supportedBuilds.get(have) + ")" : "");
         String supports = supportedShortText();
         LinearLayout col = new LinearLayout(a);
@@ -559,7 +559,7 @@ public final class GameSheet {
      */
     private void startBuild() {
         if (chosenVersionState() == LibraryScanner.VersionState.UNSUPPORTED) {
-            PUi.confirmDanger(a, "Build anyway?", "Version " + versionText(chosenUpdate != null ? chosenUpdate.version : title.base != null ? title.base.version : 0)
+            PUi.confirmDanger(a, "Build anyway?", "Version " + versionText(chosenUpdate != null ? chosenUpdate.version : title.base != null ? title.base.codeVersion() : 0)
                             + " is untested. This app version supports " + supportedShortText() + ". The build goes on without that check, so the game may not start, "
                             + "may crash or may draw parts wrongly, and its first build is slower because it looks at every shader. Your game files and saves do not change.",
                     "Build anyway", () -> doStartBuild(true));
@@ -647,7 +647,7 @@ public final class GameSheet {
     static boolean wouldAsk(Activity a, LibraryScanner.Title t) {
         if (t.supportedBuilds.isEmpty()) return false;
         LibraryScanner.Source chosen = storedUpdate(a, t);
-        long have = chosen != null ? chosen.version : (t.base != null ? t.base.version : 0);
+        long have = chosen != null ? chosen.version : (t.base != null ? t.base.codeVersion() : 0);
         return !t.supportedBuilds.containsKey(have);
     }
 

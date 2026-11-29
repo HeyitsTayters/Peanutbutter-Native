@@ -60,6 +60,7 @@ final class Job {
         JSONObject o = new JSONObject().put("format", FORMAT).put("title_id", r.titleId).put("name", Profile.of(r.titleId) != null ? Profile.of(r.titleId).name : r.titleId).put("version", r.version)
                 .put("dump", r.dump.getPath()).put("work", r.work.getPath()).put("apk", apk()).put("state", "pending").put("reason", "").put("error", "")
                 .put("step", STEPS[0]).put("created", System.currentTimeMillis()).put("try_anyway", r.untested);
+        if (r.version == 0 && r.build > 0) o.put("code_version", r.build);   // PEANUTS: a game with its update merged in (YANU): codeVersion()
         // the fake engine never writes over a real pack: its pack is a placeholder in ondevice/
         File pack = "fake".equals(BuildConfig.NX_PACK_ENGINE) ? new File(r.work, "ondevice/fake-pack") : appPack;
         o.put("pack", pack.getPath());
@@ -212,6 +213,9 @@ final class Job {
     synchronized String name() { return o.optString("name"); }
     synchronized String titleId() { return o.optString("title_id"); }
     synchronized long version() { return o.optLong("version"); }
+    // PEANUTS: the version the dump's code is: version(), or for a version 0 with an update merged in, its build row's (DumpLayout.Found.build). version() still
+    // names the dump's folder or package; the rules about which shaders a version has go by this one
+    synchronized long codeVersion() { return o.optLong("code_version", o.optLong("version")); }
     synchronized int packPid() { return o.optInt("pack_pid"); }   // PEANUTS: 0 for jobs saved before the worker PID was recorded
     synchronized long updated() { return o.optLong("updated"); }
     synchronized long created() { return o.optLong("created"); }

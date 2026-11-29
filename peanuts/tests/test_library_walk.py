@@ -157,6 +157,53 @@ class Walk(unittest.TestCase):
             self.assertIn(p, self.files)
 
 
+# A game with its update merged in (YANU): its file says version 0 while its main is the update's (LibraryWalk.codeVersion)
+CODE_RUNNER = r'''
+package dev.peanuts.ui;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public final class CodeVersionTest {
+    public static void main(String[] args) {
+        Map<Long, Map<String, String>> builds = new LinkedHashMap<>();
+        for (int i = 1; i < args.length; i++) {
+            String[] kv = args[i].split("=", 2);
+            builds.put(Long.parseLong(kv[0]), java.util.Collections.singletonMap("main", kv[1]));
+        }
+        for (String c : args[0].split(",")) {
+            String[] p = c.split(":", 2);
+            System.out.println(LibraryWalk.codeVersion(Long.parseLong(p[0]), p[1].equals("-") ? null : p[1], builds));
+        }
+    }
+}
+'''
+
+
+@unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
+class CodeVersion(unittest.TestCase):
+    def run_cases(self, cases, builds):
+        with tempfile.TemporaryDirectory(prefix='code_version_') as d:
+            runner = Path(d, 'CodeVersionTest.java')
+            runner.write_text(CODE_RUNNER, encoding='utf-8')
+            subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *map(str, SRC), str(runner)], check=True)
+            r = subprocess.run(['java', '-cp', d, 'dev.peanuts.ui.CodeVersionTest', ','.join(f'{v}:{m}' for v, m in cases),
+                                *(f'{v}={m}' for v, m in builds.items())], capture_output=True, text=True, check=True)
+            return [int(x) for x in r.stdout.split()]
+
+    def test_the_versions(self):
+        full = lambda m: m + '0' * 32   # the 32 bytes of the NSO header; game.tsv keeps the first 16
+        cases = [(0, full(V190)), (0, full(V0)), (0, full(OTHER)), (0, '-'), (65536, full(V190))]
+        self.assertEqual(self.run_cases(cases, BUILDS), [1114112, 0, 0, 0, 65536],
+                         'a merged update; the base; a build no row names; no build ID; a version the file states')
+
+    def test_a_profile_without_a_v0_row(self):
+        self.assertEqual(self.run_cases([(0, V190 + '0' * 32)], {1114112: V190}), [1114112])
+
+    def test_the_v0_row_wins_over_a_row_with_the_same_main(self):
+        self.assertEqual(self.run_cases([(0, V0 + '0' * 32)], {1114112: V0, 0: V0}), [0])
+
+
 class Source(unittest.TestCase):
     def test_every_game_has_sdk(self):
         """One version's folder counts as a dump only with sdk beside main (LibraryWalk.wholeCode), because every profile's build checks the SDK's module:

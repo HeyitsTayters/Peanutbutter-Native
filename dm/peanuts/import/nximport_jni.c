@@ -1,6 +1,6 @@
 // libnximport's JNI: dev.peanuts.importer.Native (static natives). Every call returns 0 on success, -1 with Native.lastError() set.
 //   static native int    keys(String prodKeysPath);
-//   static native String probe(String file);                                  // a JSON array of {title_id, app_id, kind, version, name, publisher}; null on failure
+//   static native String probe(String file);                                  // a JSON array of {title_id, app_id, kind, version, name, publisher, main_build, size, unpack, check}; null on failure
 //   static native int    icon(String file, String titleId, String outPng);     // titleId may be null (the first title with an icon)
 //   static native int    writeNup(String out, String[] inputs, String baseTitleId, Progress cb);
 //   static native int    firmwareFonts(String firmwareDir, String outDir);
@@ -48,6 +48,7 @@ JNIEXPORT jstring JNICALL Java_dev_peanuts_importer_Native_probe(JNIEnv *env, jc
             bad |= json_raw(&b, &bn, &bc, ",\"app_id\":") | json_str(&b, &bn, &bc, info[i].app_id);
             snprintf(num, sizeof num, ",\"kind\":%d,\"version\":%u,\"name\":", info[i].kind, info[i].version); bad |= json_raw(&b, &bn, &bc, num) | json_str(&b, &bn, &bc, info[i].name);
             bad |= json_raw(&b, &bn, &bc, ",\"publisher\":") | json_str(&b, &bn, &bc, info[i].publisher);
+            bad |= json_raw(&b, &bn, &bc, ",\"main_build\":") | json_str(&b, &bn, &bc, info[i].main_build);
             snprintf(num, sizeof num, ",\"size\":%llu,\"unpack\":%llu,\"check\":%llu}", info[i].size, info[i].unpack, info[i].check); bad |= json_raw(&b, &bn, &bc, num);
         }
         bad |= json_raw(&b, &bn, &bc, "]");

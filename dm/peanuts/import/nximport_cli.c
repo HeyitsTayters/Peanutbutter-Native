@@ -103,6 +103,7 @@ int main(int argc, char **argv) {
             printf("%s  (%d title%s, %.2fs)\n", argv[a], n, n == 1 ? "" : "s", now() - t);
             for (int i = 0; i < n && i < 32; i++) printf("  title %s  app %s  kind %s  version %u  name \"%s\"  publisher \"%s\"\n", info[i].title_id, info[i].app_id, info[i].kind == 0 ? "base" : info[i].kind == 1 ? "update" : "dlc", info[i].version, info[i].name, info[i].publisher);
             for (int i = 0; i < n && i < 32; i++) printf("  size %s  %llu  unpack %llu  check %llu\n", info[i].title_id, info[i].size, info[i].unpack, info[i].check);
+            for (int i = 0; i < n && i < 32; i++) if (info[i].main_build[0]) printf("  main %s  %s\n", info[i].title_id, info[i].main_build);
         }
         return 0;
     }

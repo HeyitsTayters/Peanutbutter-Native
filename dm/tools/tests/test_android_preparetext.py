@@ -45,14 +45,18 @@ class Wiring(unittest.TestCase):
         src = (ONDEVICE / 'PackService.java').read_text(encoding='utf-8')
         m = src[src.index('private String splitMatchesProfile'):src.index('static List<String> splitSkipped')]
         self.assertLess(m.index('Lack lack = lack(j, have);'), m.index('Outputs.delete(split);'), 'the split\'s map is read before it is deleted')
-        self.assertIn('if (ShaderLibs.addonCase(lack.missing, lack.absent, lack.addons, lack.versions, j.version())) {', m, 'every missing shader from a file the dump does not have, no add-on content, tables of exactly this version: one possible reason is DLC that was not imported')
-        self.assertLess(m.index('ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;'), m.index('Lack lack = lack(j, have);'),
+        self.assertIn('if (ShaderLibs.addonCase(lack.missing, lack.absent, lack.addons, lack.versions, j.codeVersion())) {', m, 'every missing shader from a file the dump does not have, no add-on content, tables of exactly this version: one possible reason is DLC that was not imported')
+        self.assertLess(m.index('ShaderLibs.absentOptional(want.getParentFile(), have, j.codeVersion()) != null) return null;'), m.index('Lack lack = lack(j, have);'),
                         'the shaders of other listed versions are no failure, and are checked before any message')
-        self.assertIn('ShaderLibs.absentOptional(new File(PackNative.repo(), "dm/games/" + j.titleId()), new File(split, "shader_map.tsv"), j.version())', src,
+        self.assertIn('ShaderLibs.absentOptional(new File(PackNative.repo(), "dm/games/" + j.titleId()), new File(split, "shader_map.tsv"), j.codeVersion())', src,
                       'the shaders step leaves them out by its key list, with DMSH_VK_REQUIRE_ALL=1: no Try anyway')
         self.assertLess(m.index('PrepareText.shadersDifferUnread('), m.index('PrepareText.addonNotImported('))
         self.assertLess(m.index('PrepareText.addonNotImported('), m.index('PrepareText.shadersDiffer(j.name(), ver, lack.missing'))
         self.assertIn('Nup.open(dump).of(Nup.ADDON).size()', m)
+        # PEANUTS: a game with its update merged in (YANU): version 0, but the shader rules go by the version its code is
+        self.assertIn('if (r.version == 0 && r.build > 0) o.put("code_version", r.build);', (ONDEVICE / 'Job.java').read_text(encoding='utf-8'))
+        self.assertIn('ShaderLibs.mayLack(want.getParentFile(), j.codeVersion());', src)
+        self.assertIn('ShaderLibs.otherVersionKeys(prof, j.codeVersion());', src)
         self.assertIn('n.lookup(p, "romfs" + s)', m, 'a file is looked up in the RomFS the split read')
 
     def test_addon_cause_reaches_the_job_file(self):   # PEANUTS: the build stops and asks for this cause instead of pressing Try anyway by itself (dev.peanuts.build.AutoRelax)

@@ -971,7 +971,7 @@ public final class PackService extends Service {
                 selected = selection(j);
                 // a split without some of the profile's optional shaders (shader_optional.tsv, splitMatchesProfile): the key list is the map's (or the selection's) other
                 // keys, so vk_android_build.py with DMSH_VK_REQUIRE_ALL=1 neither stops on them nor passes a shader that did not build
-                List<String> absent = j.tryAnyway() || engine.simulated() ? null : ShaderLibs.absentOptional(new File(PackNative.repo(), "dm/games/" + j.titleId()), new File(split, "shader_map.tsv"), j.version());   // PEANUTS: j.version(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
+                List<String> absent = j.tryAnyway() || engine.simulated() ? null : ShaderLibs.absentOptional(new File(PackNative.repo(), "dm/games/" + j.titleId()), new File(split, "shader_map.tsv"), j.codeVersion());   // PEANUTS: j.codeVersion(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
                 if (absent == null && !j.tryAnyway() && !engine.simulated()) absent = dev.peanuts.build.RuntimeShaderMap.missingRuntime(   // PEANUTS: translate all file-based shaders before internal runtime capture
                         new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"), new File(split, "shader_map.tsv"));   // PEANUTS
                 if (absent != null) {
@@ -984,10 +984,10 @@ public final class PackService extends Service {
                     keysFrom = "shader_map.tsv without " + absent.size() + " absent shaders";   // PEANUTS: optional or boot-generated outputs
                     // PEANUTS begin: a dump of one of the versions the tables are the union of (game.tsv shader_versions): one plain line, in logcat and in the step's log
                     File prof = new File(PackNative.repo(), "dm/games/" + j.titleId());
-                    java.util.Set<String> theirs = ShaderLibs.otherVersionKeys(prof, j.version());
+                    java.util.Set<String> theirs = ShaderLibs.otherVersionKeys(prof, j.codeVersion());
                     theirs.retainAll(absent);
                     if (!theirs.isEmpty()) {
-                        String line = ShaderLibs.otherVersionsLine(theirs.size(), ShaderLibs.mapKeys(new File(prof, "shader_map.tsv")).size(), ShaderLibs.otherVersions(prof, j.version()), j.version());
+                        String line = ShaderLibs.otherVersionsLine(theirs.size(), ShaderLibs.mapKeys(new File(prof, "shader_map.tsv")).size(), ShaderLibs.otherVersions(prof, j.codeVersion()), j.codeVersion());
                         Log.i(TAG, "shaders: " + line);
                         otherVersionsNote = line;
                         keysFrom = "shader_map.tsv without " + absent.size() + " shaders of other versions of the game";
@@ -1230,7 +1230,7 @@ public final class PackService extends Service {
         try {
             File want = new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv");
             if (tableRows(Files.readAllBytes(want.toPath())).equals(tableRows(Files.readAllBytes(have.toPath())))) return null;   // PEANUTS: without the comment lines (shader_split.py tables_data, upstream's since Banana Native v0.3.22; table_rows before: the header prose changed with the tool's wording on 2026-10-28, and 86 profiles carry the older prose)
-            if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders (the shaders step leaves them out); PEANUTS: j.version(): or only what another listed version of the game has, checked before any message below
+            if (ShaderLibs.absentOptional(want.getParentFile(), have, j.codeVersion()) != null) return null;   // a registered build that lacks only the profile's optional shaders (the shaders step leaves them out); PEANUTS: j.codeVersion(): or only what another listed version of the game has, checked before any message below
             if (dev.peanuts.build.RuntimeShaderMap.missingRuntime(want, have) != null) return null;   // PEANUTS: boot-generated shaders are completed by Build, not missing DLC
         } catch (IOException | RuntimeException | UnsatisfiedLinkError e) {
             // the app's own list is missing (work() refuses a game this APK does not include, so this is an app built without the profile's tables) or the split's
@@ -1288,7 +1288,7 @@ public final class PackService extends Service {
         // PEANUTS: said only when nothing else is known to explain the missing shaders. With a union of versions (shader_versions), or a dump of a version the
         // tables were not made from, a missing file is more likely another version's; a missing shader whose file is there differs for another reason. No game
         // is known that needs this message: the case it was written for was another version's shaders, not DLC
-        if (ShaderLibs.addonCase(lack.missing, lack.absent, lack.addons, lack.versions, j.version())) {
+        if (ShaderLibs.addonCase(lack.missing, lack.absent, lack.addons, lack.versions, j.codeVersion())) {
             boolean nup = Nup.isNup(j.dump());
             failure = PrepareText.addonNotImported(j.name(), lack.absent, lack.total, lack.absentFile, nup, differs + ": " + lack.missing + " of its " + lack.total
                     + " shaders are missing, all of them from files that are not in " + j.dump() + " (" + lack.absentFile + "), which has no add-on content.\n" + log);
@@ -1353,7 +1353,7 @@ public final class PackService extends Service {
             Lack l = new Lack();
             l.total = ShaderLibs.mapKeys(want).size();
             l.versions = ShaderLibs.shaderVersions(want.getParentFile());
-            java.util.Set<String> may = ShaderLibs.mayLack(want.getParentFile(), j.version());
+            java.util.Set<String> may = ShaderLibs.mayLack(want.getParentFile(), j.codeVersion());
             java.util.Map<String, Boolean> there = new java.util.HashMap<>();   // each file is looked up once
             for (java.util.Map.Entry<String, String> e : ShaderLibs.missingSources(want, splitMap).entrySet()) {
                 String f = e.getValue();

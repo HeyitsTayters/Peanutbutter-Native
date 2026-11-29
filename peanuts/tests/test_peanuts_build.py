@@ -254,6 +254,27 @@ class Build(unittest.TestCase):
         self.assertEqual((m.group('title'), m.group('app'), m.group('kind'), m.group('version'), m.group('name')),
                          ('01006bb00c6f0800', '01006bb00c6f0000', 'update', '131072', 'A "quoted" name'))
 
+    def test_merged_update_by_build_id(self):
+        """A game with its update merged in (YANU) says version 0: the profile check takes it by its main's build ID, which the probe prints"""
+        build = '646761f643afebb379edd5e6a5151af2' + '0' * 32   # Metroid Dread 2.1.0's main (dm/games/010093801237C000, no v0 row)
+        game = Path('/x/dread.nsp')
+        out = (f'{game}  (1 title, 0.10s)\n  title 010093801237c000  app 010093801237c000  kind base  version 0  name "D"  publisher "P"\n'
+               f'  main 010093801237c000  {build}\n')
+        real = pb.run; pb.MAIN_BUILDS.clear()
+        try:
+            pb.run = lambda cmd, dry, what, capture=False: (0, out)
+            with contextlib.redirect_stdout(io.StringIO()): titles = pb.probe('imp', 'k', [game])
+        finally: pb.run = real
+        self.assertEqual(len(titles), 1)
+        self.assertEqual(pb.MAIN_BUILDS, {(game, '010093801237C000'): build})
+        pb.MAIN_BUILDS.clear()
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said): pb.check_profile('010093801237C000', None, False, build)
+        self.assertIn('code is update v327680 (2.1.0)', said.getvalue())
+        for other in (None, 'f' * 64):   # no build ID, or one no row names: refused as before
+            with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                pb.check_profile('010093801237C000', None, False, other)
+
     def test_compressed_inputs(self):
         """.nsz and .xcz (issue #149): taken like .nsp and .xci; the probe's size line read; an uncompressed copy of the base chosen first; the space said"""
         with tempfile.TemporaryDirectory() as d:

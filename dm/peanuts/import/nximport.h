@@ -20,6 +20,9 @@ typedef struct NxImportInfo {
     unsigned long long size;     // the title's content as the .nup will hold it, about: its program and data NCAs' sizes (from the CNMT: the uncompressed size)
     unsigned long long unpack;   // of that, the bytes of solid NCZs (an .nsz's): unpacked into a temporary file of this size while it imports
     unsigned long long check;    // and the bytes of block NCZs (an .xcz's mostly): read once more to check them, nothing written
+    // A base game's main: the 32 bytes of its NSO build ID in lower-case hex; "" for an update or DLC, or when it is not read (a compressed .ncz program).
+    // A game with its update already merged in (YANU) is a base of version 0 whose code is the update's: only this tells which version it is
+    char main_build[65];
 } NxImportInfo;
 
 // Loads header_key, key_area_key_{application,ocean,system}_NN and titlekek_NN from a prod.keys; a title.keys beside it (rights id = key) is read too when present.

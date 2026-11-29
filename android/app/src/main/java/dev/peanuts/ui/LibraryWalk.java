@@ -111,4 +111,16 @@ final class LibraryWalk {
         }
         return -1;
     }
+
+    /**
+     * The version a game file's code is. A game with its update merged into it (YANU) says version 0 while its main is the update's: that is the version of the
+     * build row its main is (versionOf). The version the file says is kept when it is not 0, when the main is the v0 row's, and when no row names the main.
+     * Only for what depends on the code (is it a supported version, what to call it): the file's own version still names its packages
+     */
+    static long codeVersion(long version, String mainId, java.util.Map<Long, ? extends java.util.Map<String, String>> builds) {
+        if (version != 0 || mainId == null || builds == null) return version;
+        if (builds.containsKey(0L) && versionOf(mainId, java.util.Collections.singletonMap(0L, builds.get(0L))) == 0) return version;
+        long v = versionOf(mainId, builds);
+        return v < 0 ? version : v;
+    }
 }

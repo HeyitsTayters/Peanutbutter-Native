@@ -1840,7 +1840,7 @@ public final class Library {
         for (LibraryScanner.Source s : t.updates) u = Math.max(u, s.version);
         List<String> items = new ArrayList<>();
         // a dump folder carries its update inside
-        items.add(u == 0 && t.base.version > 0 ? "the game at " + versionWords(t, t.base.version) : "the game");
+        items.add(u == 0 && t.base.codeVersion() > 0 ? "the game at " + versionWords(t, t.base.codeVersion()) : "the game");
         if (u > 0) items.add("update " + versionWords(t, u));
         int n = t.dlcs.size();
         if (n > 0) items.add(n == 1 ? "1 DLC" : n + " DLC");

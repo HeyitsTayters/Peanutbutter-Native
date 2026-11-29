@@ -350,6 +350,19 @@ def unregistered(g, ids):
     return {m: sorted(known[m]) for m, i in ids.items() if known.get(m) and i not in known[m]}
 
 
+# PEANUTS begin: a game with its update merged in (YANU) is a version 0 whose code is the update's. The version number still names the folder or .nup package
+# that is packed; what depends on the game's code (the shaders other versions have, the version a DLC needs) takes the build row the modules match
+def code_version(g, ver, ids):
+    """ver, or for a version 0 whose modules (module → NSO build ID) are not the profile's v0 build, the version of the first build row they all match"""
+    if ver: return ver
+    def matches(row):
+        want = {m: i for m, i in row.items() if m != 'display'}
+        return 'main' in want and all(ids.get(m) == i for m, i in want.items())
+    found = [int(k[1:]) for k, row in g.builds().items() if k[:1] == 'v' and k[1:].isdigit() and matches(row)]
+    return ver if not found or 0 in found else found[0]
+# PEANUTS end
+
+
 def dump_modules(g, exe):
     """The profile's modules that a dump loads. All of them, unless the profile registers builds with different module sets (Mario Kart World: 1.8.0 has a subsdk1 that 1.0.0 lacks):
     then the modules of the build row the dump matches (the modules that row names are all there, with its build IDs, and the others are not)"""
@@ -1304,11 +1317,7 @@ def main():
         if not a.program:
             ver = a.version if a.version is not None else max(vers, default=0)
             if ver and ver not in vers: raise Error(f'no updates/{ver} (have: {", ".join(map(str, sorted(vers))) or "none"})')
-        for tid, p in sorted(dlc.items()):   # the add-on's content meta record: the game version it needs (pack_dump.dlc_required_version)
-            if (need := pack_dump.dlc_required_version(p)) > ver:
-                print(f'[RED] DLC {tid:016X} needs game version {need} or later (its content meta record); this pack is version {ver}: the game may not use it', flush=True)
         a.dlc_count = len(dlc)   # PEANUTS: for split_shaders' message (lacking_shaders): a dump without add-on content whose missing shaders come from files it does not have
-        a.pack_ver = ver   # PEANUTS: the version packed, for the shaders only another version of the profile's shader_versions has (may_lack)
         if a.program: exe, romfs = vdir / 'exefs', vdir / 'romfs'
         else:
             vdir = pack_dump.version_dir(folder, vers, ver)
@@ -1355,6 +1364,15 @@ def main():
             if not ok: raise Error(f'{" ".join(zb)}: ZBIC-compressed (system 22.0.0+), and {sys.executable} has no decoder: {nso.ZBIC_MISSING} (android/README.md)')
         work = work_dir(out, app)
         ids = {m: nso_build_id(srcs[m]) for m in mods}
+        # PEANUTS begin: the version the code is (code_version). A mod's replaced module has its own build ID, so the game's own files are read
+        own = {m: exe / m for m in dump_modules(g, exe)}
+        code_ver = code_version(g, ver, {m: nso_build_id(p) for m, p in own.items() if p.is_file()})
+        if code_ver != ver: print(f'{app:016X}: the game files say version {ver}, but their code is version {code_ver}, already merged in', flush=True)
+        a.pack_ver = code_ver   # for the shaders only another version of the profile's shader_versions has (may_lack)
+        for tid, p in sorted(dlc.items()):   # the add-on's content meta record: the game version it needs (pack_dump.dlc_required_version)
+            if (need := pack_dump.dlc_required_version(p)) > code_ver:
+                print(f'[RED] DLC {tid:016X} needs game version {need} or later (its content meta record); this pack is version {code_ver}: the game may not use it', flush=True)
+        # PEANUTS end
         # PEANUTS begin: code mods (DESIGN-MODS.md) - a modded build adding a module past the profile's own game.tsv row gets its own profile.bin (the
         # generic host's per-title data, dm/peanuts/profile/gen_runtime_profile.py) written beside the pack, read instead of the APK asset
         # (dev.peanuts.build.GenericProfile.envLines(Context,String,File) when <packDir>/profile.bin exists). A plain replace-only mod (mods unchanged

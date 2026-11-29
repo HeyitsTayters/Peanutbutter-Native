@@ -152,6 +152,26 @@ int main(int argc, char **argv) {
       CHECK(b && len == 5 && !memcmp(b, "hello", 5), "a file of the RomFS reads as before"); free(b); }
     free(v.b);
 
+    // ---- the probe's main build ID: how a game with its update merged in (YANU: a base of version 0, its program NCA's sections unencrypted) is told apart
+    printf("the probe's main build ID\n");
+    for (int plain = 0; plain < 2; plain++) {
+        FxNca pn; memset(&pn, 0, sizeof pn); uint8_t build[32]; char want[65], path[600]; NxImportInfo info[4]; int cnt = 0;
+        fx_exefs(&pn.sec[0], build); fx_hex(want, build, 32); if (plain) pn.sec[0].crypt = 1;
+        snprintf(path, sizeof path, "%s/build-%d.nsp", dir, plain); fx_title(&k, path, TID + 0x30000, TID + 0x30000, 0, 0, &pn, 0, 0, 0);
+        CHECK(!nximport_probe(path, info, 4, &cnt) && cnt == 1 && info[0].kind == 0 && info[0].version == 0 && !strcmp(info[0].main_build, want),
+              "a version 0 base with %s sections: its main's build ID", plain ? "unencrypted" : "encrypted");
+        if (plain) {
+            snprintf(path, sizeof path, "%s/build-update.nsp", dir); fx_title(&k, path, TID + 0x30800, TID + 0x30000, 1, 0x20000, &pn, 0, 0, 0);
+            CHECK(!nximport_probe(path, info, 4, &cnt) && cnt == 1 && !info[0].main_build[0], "an update's is left empty (its version number is its own)");
+        }
+        free(pn.sec[0].body.p);
+    }
+    { NxImportInfo info[4]; int cnt = 0; char path[600]; FxNca pn; memset(&pn, 0, sizeof pn); uint8_t *junk = fx_bytes(0x400);
+      pn.sec[0].present = 1; pn.sec[0].fs_type = NX_FS_PFS0; pn.sec[0].crypt = 1; pn.sec[0].data_off = 0x200; fx_put(&pn.sec[0].body, junk, 0x400); free(junk);
+      snprintf(path, sizeof path, "%s/build-junk.nsp", dir); fx_title(&k, path, TID + 0x40000, TID + 0x40000, 0, 0, &pn, 0, 0, 0);
+      CHECK(!nximport_probe(path, info, 4, &cnt) && cnt == 1 && !info[0].main_build[0], "an ExeFS that does not read: the probe still lists the title, with no build ID");
+      free(pn.sec[0].body.p); }
+
     // ---- a base without control data
     printf("a base without control data\n");
     snprintf(base, sizeof base, "%s/bare-base.nsp", dir); dump(&k, base, TID + 0x10000, TID + 0x10000, 0, 0, NULL);

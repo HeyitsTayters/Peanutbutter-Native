@@ -50,6 +50,29 @@ class DumpModules(unittest.TestCase):
         self.assertEqual(pa.dump_modules(self.G, self.exefs({'subsdk0': D, 'sdk': C})), ['main', 'subsdk0', 'subsdk1', 'sdk'])   # the caller says what is missing
 
 
+# PEANUTS begin: a game with its update merged in (YANU): version 0, the update's code
+class CodeVersion(unittest.TestCase):
+    G = DumpModules.G
+    BASE = {'main': A, 'subsdk0': B, 'sdk': C}
+    UPDATE = {'main': D, 'subsdk0': C, 'subsdk1': B, 'sdk': A}
+
+    def test_a_merged_update_is_its_build_rows_version(self):
+        self.assertEqual(pa.code_version(self.G, 0, self.UPDATE), 524288)
+
+    def test_the_base_stays_version_0(self):
+        self.assertEqual(pa.code_version(self.G, 0, self.BASE), 0)
+
+    def test_an_unknown_build_stays_version_0(self):
+        self.assertEqual(pa.code_version(self.G, 0, dict(self.UPDATE, main=B)), 0)
+
+    def test_every_module_of_the_row_must_match(self):
+        self.assertEqual(pa.code_version(self.G, 0, dict(self.UPDATE, sdk=B)), 0)
+
+    def test_a_version_the_files_state_is_kept(self):
+        self.assertEqual(pa.code_version(self.G, 131072, self.UPDATE), 131072)
+# PEANUTS end
+
+
 class OptionalKeys(unittest.TestCase):
     def test_file(self):
         d = Path(self.enterContext(tempfile.TemporaryDirectory()))

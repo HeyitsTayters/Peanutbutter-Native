@@ -69,6 +69,8 @@ ENV = with_dotnet(ENV)
 PROBE_FILE = re.compile(r'^(?P<path>.+)  \((?P<n>\d+) titles?, [0-9.]+s\)$')
 PROBE_SIZE = re.compile(r'^\s+size (?P<title>[0-9A-Fa-f]{16})\s+(?P<size>\d+)\s+unpack (?P<unpack>\d+)\s+check (?P<check>\d+)\s*$')
 PROBE_TITLE = re.compile(r'^\s+title (?P<title>[0-9A-Fa-f]{16})\s+app (?P<app>[0-9A-Fa-f]{16})\s+kind (?P<kind>\S+)\s+version (?P<version>\d+)\s+name "(?P<name>.*)"\s+publisher ".*"\s*$')
+PROBE_MAIN = re.compile(r'^\s+main (?P<title>[0-9A-Fa-f]{16})\s+(?P<build>[0-9a-f]{64})\s*$')   # a base's main build ID
+MAIN_BUILDS = {}   # (file, title ID) -> that ID
 PACK_DONE = re.compile(r'^done: (?:the modules in )?(?P<path>.*?) \((?:[0-9.]+ MiB|--code-only)')
 NAME_BAD = re.compile(r'[<>:"/\\|?*]')
 TITLE_IN_NAME = re.compile(r'\[([0-9A-Fa-f]{16})\]')
@@ -199,6 +201,10 @@ def probe(importer, keys, files):
         m = PROBE_SIZE.match(line)
         if m and cur is not None:
             sized[(Path(cur), m.group('title').upper())] = (int(m.group('size')), int(m.group('unpack')), int(m.group('check')))
+            continue
+        m = PROBE_MAIN.match(line)
+        if m and cur is not None:
+            MAIN_BUILDS[(Path(cur), m.group('title').upper())] = m.group('build')
             continue
         m = PROBE_TITLE.match(line)
         if m and cur is not None:
@@ -393,17 +399,22 @@ def check_device_steps(app, name=None, have=()):
             f'it runs that step there. (To make the pack here anyway, set {var} to a folder that holds the {pat} files.)')
 
 
-def check_profile(app, version, any_version):
+def check_profile(app, version, any_version, main_build=None):
     tsv = REPO / 'dm' / 'games' / app / 'game.tsv'
     if not tsv.is_file(): die(f'no profile for {app} in dm/games: the pack cannot be made')
     builds = []
     for line in tsv.read_text(encoding='utf-8', errors='replace').splitlines():
         f = line.split('\t')
         if len(f) >= 3 and f[0] == 'build' and re.fullmatch(r'v\d+', f[1]):
-            builds.append((int(f[1][1:]), f[2]))
+            builds.append((int(f[1][1:]), f[2], dict(m.split('=', 1) for m in f[3:] if '=' in m).get('main', '').lower()))
     want = version or 0
-    if any(v == want for v, _ in builds): return
-    have = ', '.join(f'v{v} ({disp})' for v, disp in builds) or 'none'
+    if any(v == want for v, _, _ in builds): return
+    if not want and main_build:   # a game with its update merged in (YANU) is version 0: its main says which build it is
+        for v, disp, main in builds:
+            if len(main) >= 32 and main_build.startswith(main):
+                say(f'the game file says version 0, but its code is update v{v} ({disp}), already merged in')
+                return
+    have = ', '.join(f'v{v} ({disp})' for v, disp, _ in builds) or 'none'
     msg = f'profile {app} has no build for update v{want} (the profile supports: {have})'
     if not any_version: die(msg + '; pass --any-version to pack it anyway')
     say(f'[RED] {msg}: going on with --any-version')
@@ -579,7 +590,7 @@ def main():
         plan = choose(titles, args)
         pc = pc_decode(plan.app, plan.name)
         check_device_steps(plan.app, plan.name, pc)
-        check_profile(plan.app, plan.version, args.any_version)
+        check_profile(plan.app, plan.version, args.any_version, None if plan.version else MAIN_BUILDS.get((plan.base_file, plan.app)))
         app = plan.app
         nup = nup_path(args, plan, files[0])
         import_nup(importer, keys, nup, plan, args.dry_run, args.force_nup)
